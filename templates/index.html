@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Product API</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <div class="container py-5">
+    <h2 class="mb-4">Product Management</h2>
+
+    <!-- Add / Update Product Form -->
+    <div class="card mb-4 p-3">
+      <h5>Add / Update Product</h5>
+      <form id="product-form">
+        <div class="mb-3">
+          <label for="name" class="form-label">Product Name</label>
+          <input type="text" id="name" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label for="price" class="form-label">Price</label>
+          <input type="number" id="price" class="form-control" required step="0.01" min="0.01">
+        </div>
+        <div class="mb-3 form-check">
+          <input type="checkbox" id="in_stock" class="form-check-input">
+          <label for="in_stock" class="form-check-label">In Stock</label>
+        </div>
+        <button type="submit" class="btn btn-primary">Add / Update</button>
+      </form>
+    </div>
+
+    <!-- Product List -->
+    <div class="card p-3">
+      <h5>Products</h5>
+      <ul id="product-list" class="list-group">
+        <!-- Products will appear here -->
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const apiUrl = '/products';
+
+    async function loadProducts() {
+      const res = await fetch(apiUrl);
+      const products = await res.json();
+      const list = document.getElementById('product-list');
+      list.innerHTML = '';
+      products.forEach(product => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item d-flex justify-content-between align-items-center';
+        li.innerHTML = `
+          <div>
+            <strong>${product.name}</strong> - $${product.price.toFixed(2)} 
+            (${product.in_stock ? 'In Stock' : 'Out of Stock'})
+          </div>
+          <div>
+            <button class="btn btn-sm btn-info me-2" onclick="editProduct('${product.name}')">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteProduct('${product.name}')">Delete</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    document.getElementById('product-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value.trim();
+      const price = parseFloat(document.getElementById('price').value);
+      const in_stock = document.getElementById('in_stock').checked;
+
+      let res = await fetch(`${apiUrl}/${name}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ price, in_stock })
+      });
+
+      if (res.status === 404) {
+        res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, price, in_stock })
+        });
+      }
+
+      const data = await res.json();
+      alert(data.message || data.error);
+      document.getElementById('product-form').reset();
+      loadProducts();
+    });
+
+    async function editProduct(name) {
+      const res = await fetch(`${apiUrl}/${name}`);
+      if (res.status === 200) {
+        const product = await res.json();
+        document.getElementById('name').value = product.name;
+        document.getElementById('price').value = product.price;
+        document.getElementById('in_stock').checked = product.in_stock;
+      } else {
+        alert('Product not found');
+      }
+    }
+
+    async function deleteProduct(name) {
+      const res = await fetch(`${apiUrl}/${name}`, { method: 'DELETE' });
+      const data = await res.json();
+      alert(data.message || data.error);
+      loadProducts();
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>
